@@ -1,330 +1,262 @@
-# Research — EconObs Data Acquisition
-
-**Document version:** 0.1  
-**Research area:** Data Acquisition  
-**Organization:** EconObs — Financial Intelligence & Economic Observation
+# Research — EconObs SGS BCB
 
 ## 1. Background
 
-EconObs is an independent research initiative focused on financial intelligence and economic observation through the systematic acquisition, preservation, and analysis of data from public and proprietary sources.
+EconObs SGS BCB is an experimental research project within **EconObs — Financial Intelligence & Economic Observation**.
 
-Data acquisition is a foundational activity in this research ecosystem. The reliability of subsequent observation and analysis depends on the ability to identify sources, understand their interfaces, capture their outputs, and preserve sufficient evidence about how the data were obtained.
+The project investigates the engineering of automated systems for collecting, preserving, and processing economic and financial indicators from public data sources.
 
-This research area investigates the engineering of small, independently executable software systems for acquiring data from external institutions and services. The systems are developed as distinct projects so that source-specific behavior, technical constraints, and operational decisions remain explicit.
+Economic time series are fundamental instruments for macroeconomic observation. Their systematic collection provides a practical foundation for studying data acquisition, historical consistency, source traceability, and reproducible observation.
 
-## 2. Research objectives
+The Brazilian Central Bank (BCB) provides historical economic and financial series through its Sistema Gerenciador de Séries Temporais (SGS), making it a suitable source for an initial local research implementation.
 
-The general objective is to develop reproducible methods and software practices for acquiring and preserving data from external sources.
+## 2. Research Objective
+
+The primary objective is to establish a minimal and reproducible process for collecting economic time series data from the BCB SGS API.
 
 The initial research question is:
 
-**How can data published by independent institutions and services be acquired and preserved transparently, traceably, and reproducibly through maintainable software systems?**
+**How can publicly available economic time series be collected and preserved in a transparent, traceable, and reproducible manner using a minimal software architecture?**
 
-The research initially addresses:
+The project initially focuses on:
 
-- Access to external sources through documented interfaces.
-- Reliable construction and execution of acquisition requests.
-- Capture and preservation of source responses or artifacts.
-- Identification and documentation of collection events.
-- Separation between raw acquisition and downstream processing.
-- Observation of source availability, behavior, and technical limitations.
-- Development of software engineering practices that support long-term maintenance.
+- Automated data acquisition.
+- Preservation of original source responses.
+- Identification of collection events.
+- Separation between raw data and processed data.
+- Foundations for subsequent data validation and standardization.
 
-## 3. Scope and boundaries
+## 3. Scope of the Initial MVP
 
-The initial scope is deliberately limited to data acquisition and preservation.
+The first implementation deliberately limits its responsibilities to two operations:
 
-A minimal acquisition system is expected to establish the following capabilities:
+1. Retrieving economic time series from the BCB SGS API.
+2. Persisting the original HTTP response as a local JSON snapshot.
 
-1. Define the source and the resource being requested.
-2. Construct a request using explicit parameters.
-3. Execute the request and capture the source response or artifact.
-4. record the outcome and sufficient context to identify the collection event.
-5. Persist the captured artifact in a documented location and format.
+Series are identified by their numerical SGS codes.
 
-The acquisition stage does not, by default, include:
+The initial implementation does not perform normalization, deduplication, aggregation, or analytical processing.
 
-- Semantic normalization or transformation.
-- Deduplication or aggregation.
-- Statistical or analytical processing.
-- Correlation between independent sources.
-- Construction of a shared analytical dataset.
-- Automated scheduling or orchestration across the ecosystem.
+This restriction is intentional: the first objective is to establish a reliable acquisition and preservation mechanism before introducing additional processing complexity.
 
-These activities may be developed by subsequent research stages or separate projects. Their existence must not be assumed merely because they are part of the broader EconObs research direction.
+## 4. Data Source
 
-## 4. Data sources and external interfaces
+**Provider:** Banco Central do Brasil (BCB)
 
-Each acquisition project is responsible for documenting the external source it accesses.
+**Service:** Sistema Gerenciador de Séries Temporais (SGS)
 
-That documentation should identify, when applicable:
+**API:** BCB SGS API
 
-- The institution or service that publishes the data.
-- The official interface, API, protocol, or access mechanism.
-- The resource or dataset being requested.
-- The parameters required to construct a request.
-- The response format and its documented structure.
-- Authentication requirements and access restrictions.
-- Relevant terms of use, rate limits, and operational constraints.
-- The official technical documentation.
+**Endpoint pattern:**
 
-Source behavior must be established through documentation and observation. Fields, timestamp conventions, pagination, historical revision behavior, completeness guarantees, and other interface characteristics must not be presumed without verification.
+`/dados/serie/bcdata.sgs.{series_code}/dados`
 
-## 5. Acquisition methodology
+Official API endpoint:
 
-The acquisition process is organized into a small number of conceptual stages. Their concrete implementation may vary according to the source and the software design.
+https://api.bcb.gov.br/dados/serie/
 
-### 5.1 Source identification
+The endpoint accepts a numerical series identifier and a date interval, returning the corresponding historical observations in JSON format.
 
-Identify the source, the data resource, the official access mechanism, and the documentation needed to understand the interface.
+Relevant fields include:
 
-Record relevant constraints and distinguish documented guarantees from observed behavior.
+| Field | Description |
+|---|---|
+| `data` | Observation date |
+| `valor` | Observed series value |
 
-### 5.2 Request construction
+The complete API response is preserved as received, including the original observation records.
 
-Build requests from explicit parameters. Parameters should be understandable, validated where appropriate, and documented in relation to the source interface.
+## 5. Collection Methodology
 
-The request must make it possible to identify what resource was requested and which selection criteria were applied.
+The collection process follows four distinct steps.
 
-### 5.3 Data acquisition
+### 5.1 Request construction
 
-Execute the request and capture the response or artifact made available by the source.
+The collector builds the API request using:
 
-The implementation should document relevant behavior, including:
+- SGS series identifier.
+- Initial date.
+- Final date.
+- JSON response format.
 
-- Transport or access protocol.
-- Response or artifact format.
-- Timeout and connection behavior.
-- Error handling.
-- Retry behavior, if implemented.
-- Pagination or request-window handling, if applicable.
+### 5.2 Data acquisition
 
-A feature that is not implemented must not be described as an existing capability.
+An HTTP GET request retrieves the response from the BCB SGS service.
 
-### 5.4 Collection identification
+The implementation uses Python's standard library and a configurable request timeout.
 
-A collection event should be identifiable independently of the data values it returns.
+### 5.3 Snapshot identification
 
-Its context may include the source, requested resource, parameters, requested period, execution timestamp and timezone, response status, acquisition outcome, and software version.
+Each collection receives a filename containing:
 
-The requested period must not be confused with the period actually represented in the response.
+- SGS series identifier.
+- Requested date interval.
+- Collection timestamp in UTC.
 
-### 5.5 Raw artifact persistence
+This allows multiple collection events for the same historical period to coexist without overwriting previous snapshots.
 
-The captured artifact must be persisted in a documented location and format.
+### 5.4 Raw persistence
 
-Documentation must distinguish between preserving original response bytes, storing a decoded representation, and serializing data after parsing. These operations are not equivalent and may have different implications for source fidelity.
+The response is written directly to the local filesystem as a JSON snapshot.
 
-Raw artifacts must remain distinguishable from data that have been normalized, validated, enriched, aggregated, or otherwise transformed.
+The collector preserves the original response bytes rather than parsing and serializing the payload again.
 
-## 6. Conceptual architecture
+This approach avoids unnecessary modifications to the source representation.
 
-The common conceptual flow is:
+## 6. Architecture
+
+The initial implementation follows a deliberately minimal architecture.
 
 ```text
-             EXTERNAL DATA SOURCE
-                       |
-                       v
-               Source identification
-                       |
-                       v
-                Request construction
-                       |
-                       v
-                  Data acquisition
-                       |
-                       v
-              Collection identification
-                       |
-                       v
-                Raw artifact persistence
-                       |
-                       v
-                 Preserved evidence
+                 BCB SGS API
+                      |
+                      v
+                  build_url()
+                      |
+                      v
+                  fetch_raw()
+                      |
+                      v
+                build_filename()
+                      |
+                      v
+                  save_raw()
+                      |
+                      v
+                  data/raw/
+                   JSON files
 ```
 
-This diagram describes responsibilities, not mandatory function names, programming languages, frameworks, or repository layouts.
+The implementation separates deterministic operations from external side effects.
 
-### 6.1 Separation of responsibilities
-
-| Responsibility | Purpose |
-|---|---|
-| Source identification | Establishes which source and resource are being accessed. |
-| Request construction | Builds a request from explicit parameters. |
-| Data acquisition | Communicates with the external source and captures its response. |
-| Collection identification | Records the context and outcome of the collection event. |
-| Raw persistence | Stores the captured artifact in a documented form. |
-| Orchestration | Coordinates the acquisition process. |
-
-The separation supports testing, review, and future extension without requiring every project to use an identical internal implementation.
-
-## 7. Raw data preservation
-
-Raw preservation is a foundational concern of the EconObs acquisition research.
-
-The purpose of this stage is to retain source evidence before downstream processing changes its representation or meaning.
-
-Each project must document:
-
-- Where captured artifacts are stored.
-- Which representation is persisted.
-- How artifacts are named and organized.
-- Whether repeated collection events create distinct artifacts.
-- Whether overwriting is possible and under which explicit policy.
-- How incomplete and failed acquisitions are represented.
-- Whether response metadata, integrity hashes, or manifests are produced.
-
-An existing artifact must not be silently replaced. Any overwrite, replacement, or deduplication behavior must be explicit, documented, and justified.
-
-The term *raw* must be used carefully. A parsed response serialized into a new file may be useful as a captured representation, but it is not necessarily byte-for-byte identical to the original HTTP response.
-
-## 8. Shared contracts and interoperability
-
-Interoperability is a long-term objective of the EconObs ecosystem. Independent acquisition projects may eventually provide data to common processing, storage, and analytical components.
-
-However, a shared data contract is not a prerequisite for the initial acquisition stage.
-
-Before a shared contract is adopted, its scope and semantics must be defined. This includes field names and types, required and optional attributes, units, timestamp conventions, provenance, schema versioning, compatibility, and the relationship between standardized records and their source artifacts.
-
-A project must not claim to implement a shared contract or standardized output unless that behavior has been specified, implemented, and tested.
-
-The distinction between source artifacts and downstream representations must remain explicit.
-
-## 9. Software governance
-
-Software governance is a transversal research objective. It applies to the development and maintenance of the acquisition systems, not only to their data-handling functions.
-
-### 9.1 Version control and change history
-
-Source code and documentation must be maintained under version control.
-
-The history should make the evolution of the project understandable. Changes should be small enough to review and should communicate their purpose.
-
-Commit messages should describe the actual change and follow a consistent convention. Where Conventional Commits is adopted, its types and scopes should be used consistently without misrepresenting the work performed.
-
-Branches and pull requests may be used according to project size and contribution model. The process should preserve reviewability and a clear integration history.
-
-### 9.2 Versioning and releases
-
-Projects should use explicit software versions and document meaningful changes.
-
-Semantic Versioning provides a common model for communicating compatibility changes:
-
-- **MAJOR:** incompatible changes to a published interface.
-- **MINOR:** backward-compatible functionality.
-- **PATCH:** backward-compatible fixes.
-
-Versioning should reflect the maturity and actual interfaces of each project. A version number must not imply stability or compatibility that has not been established.
-
-### 9.3 Documentation
-
-Documentation is part of the software, not an optional description added after implementation.
-
-At a minimum, a project should explain its purpose, scope, requirements, execution procedure, expected outputs, data source, limitations, and research context.
-
-Documentation must distinguish implemented behavior from planned work. Examples and commands should be checked against the actual implementation.
-
-Where English and Brazilian Portuguese documentation are maintained, both versions should communicate equivalent technical meaning.
-
-### 9.4 Licensing and attribution
-
-Each project must make its licensing terms explicit.
-
-Code and documentation may have different licenses. Dependencies and external materials must retain their applicable notices and attribution requirements.
-
-### 9.5 Dependencies and reproducible environments
-
-Dependencies should be explicit and limited to what the project needs.
-
-The project should document its runtime requirements and provide a reproducible installation procedure appropriate to its technology. Dependency upgrades should be reviewed as changes that may affect behavior, security, or reproducibility.
-
-### 9.6 Security
-
-Projects must avoid committing credentials, access tokens, private keys, or other secrets.
-
-Configuration that varies by environment should be handled separately from source code. Security reports and vulnerability handling should follow the organization's documented security practices.
-
-External interfaces should be treated as dependencies that can fail, change, or become unavailable. Error handling and operational assumptions must be documented.
-
-### 9.7 Testing and review
-
-Testing should grow with the system's complexity and risk.
-
-At the initial stage, tests and manual verification should establish that requests are constructed correctly, failures are handled visibly, and captured artifacts are written to the expected location. Later stages may introduce broader structural, integrity, regression, and reproducibility checks.
-
-Review should consider correctness, clarity, security, documentation, and consistency with the project's stated scope.
-
-## 10. Human development and progressive learning
-
-The research ecosystem is also intended to support a gradual progression of engineering knowledge and practice.
-
-Progression should occur through concrete, understandable steps. Each stage introduces a limited set of new concepts while reusing and consolidating previously acquired skills.
-
-A suggested learning progression is:
-
-| Stage | Engineering focus | Learning outcome |
+| Function | Responsibility | Pure |
 |---|---|---|
-| 1. Understand the source | Read source documentation and identify resources and constraints. | Explain where the data come from and how they can be accessed. |
-| 2. Make a request | Construct and execute a basic request. | Understand request parameters, responses, and basic HTTP behavior. |
-| 3. Capture the response | Save the acquired artifact. | Distinguish acquisition from processing and understand data representation. |
-| 4. Handle failures | Address timeouts, unsuccessful responses, and invalid inputs. | Build predictable behavior around external dependencies. |
-| 5. Identify collection events | Record the context and outcome of each execution. | Improve traceability and reproducibility. |
-| 6. Govern the code | Apply version control, documentation, licensing, and review practices. | Produce software that can be understood and maintained by others. |
-| 7. Verify behavior | Introduce tests and integrity checks appropriate to the implementation. | Build confidence in the acquisition process and its outputs. |
-| 8. Extend responsibly | Add scheduling, standardization, integration, or analysis when justified. | Understand architectural boundaries and the consequences of added complexity. |
+| `build_url()` | Construct API URL | Yes |
+| `fetch_raw()` | Retrieve HTTP response | No |
+| `build_filename()` | Generate snapshot filename | Yes |
+| `save_raw()` | Persist response bytes | No |
+| `collect()` | Coordinate collection | No |
 
-This progression is a learning framework, not a requirement that every repository implement all stages or that every stage correspond to a software release.
+This separation facilitates independent testing and future extension.
 
-A project should move forward when its current behavior is understood, documented, and sufficiently verified. Complexity should not be added merely to make the project appear more advanced.
+### 6.1 Project Structure
 
-## 11. Technical limitations and research risks
+```text
+econobs-sgs-bcb/
+├── src/
+│   └── econobs_sgs/
+│       ├── __init__.py
+│       └── collector.py
+├── data/
+│   └── raw/
+├── README.md
+├── README.pt.md
+├── RESEARCH.md
+├── RESEARCH.pt.md
+├── requirements.txt
+└── .gitignore
+```
 
-Each project must record limitations that are relevant to its actual implementation and source.
+## 7. Raw Data Preservation
 
-Potential concerns include source availability, rate limits, authentication, response size, pagination, historical revisions, ambiguous timestamps, incomplete responses, and changes to external interfaces.
+The raw layer is the first stage of the proposed data architecture.
 
-Implementation limitations must be distinguished from deliberate scope boundaries. For example, the absence of analytical processing may be an intentional boundary of an acquisition project rather than an unfinished feature.
+Its primary responsibility is to preserve source information before any transformation takes place.
 
-Risks and limitations should be revisited as the source, implementation, and research objectives evolve.
+Initial storage:
 
-## 12. Development progression
+```text
+data/
+└── raw/
+    ├── sgs_433_*.json
+    ├── sgs_26637_*.json
+    └── ...
+```
 
-The following progression provides a common direction for research and engineering maturity. It is not a mandatory release schedule.
+Snapshots are treated as immutable collection artifacts.
 
-| Stage | Main objective |
+The collector uses exclusive file creation to prevent accidental overwriting.
+
+Future versions may introduce additional metadata, integrity hashes, and collection manifests.
+
+## 8. Shared Data Contract
+
+The broader EconObs ecosystem requires standardized interfaces between independent projects.
+
+The proposed shared artifact is:
+
+`econobs-indicators-schema`
+
+Each SGS series represents an individual economic indicator identified by its BCB series code.
+
+A future standardized indicator identifier may follow the pattern:
+
+`macro_sgs_{series_code}`
+
+The future Silver layer is expected to expose a standardized dataset containing:
+
+- `data`
+- `valor`
+- `series_code`
+- `source_snapshot`
+- `ingested_at`
+
+The contract will define field types, required attributes, observation date semantics, numerical representation, and versioning rules.
+
+The EconObs collector will be responsible for acquiring and preserving source observations. Downstream projects will consume standardized indicators without modifying the original dataset.
+
+The contract is a planned integration and is not implemented in the initial MVP.
+
+## 9. Technical Constraints and Limitations
+
+The initial implementation has the following limitations:
+
+- No automatic scheduling.
+- No retry or backoff mechanism.
+- No automatic date-range chunking.
+- No data normalization.
+- No deduplication.
+- No integrity validation.
+- No database integration.
+- No Bronze or Silver layers.
+- No automated cross-source correlation.
+
+Historical queries must be treated carefully until response completeness and collection boundaries are validated.
+
+The observation date and numerical value semantics returned by the BCB must also be verified before defining standardized representations in the Silver layer.
+
+## 10. Development Roadmap
+
+| Version | Research and Engineering Objective |
 |---|---|
-| 0.1 — Foundation | Establish a minimal, documented acquisition process and preserve source artifacts. |
-| 0.2 — Observability | Improve collection metadata, execution outcomes, and structural checks. |
-| 0.3 — Reliability | Introduce appropriate tests, integrity checks, and recovery behavior. |
-| 0.4 — Interoperability | Define and implement shared representations or contracts where justified. |
-| 0.5 — Integration | Connect independent acquisition projects to downstream components. |
-| 0.6 — Research outputs | Support exploratory analysis, cross-source observation, and documented findings. |
+| 0.1 | Raw API collection and JSON persistence |
+| 0.2 | Bronze layer and structural validation |
+| 0.3 | Silver layer and shared data contract |
+| 0.4 | Integrity, consistency, and reproducibility tests |
+| 0.5 | Exploratory notebooks and indicator analysis |
+| 0.6 | Additional macro-financial data sources |
 
-The stages may be adapted to the needs and maturity of each project. They should not be interpreted as a promise that every project will implement every capability.
+Each stage should introduce new capabilities without compromising the preservation of previously collected raw data.
 
-## 13. Research principles
+## 11. Research Principles
 
-The EconObs acquisition research is guided by the following principles:
+The project follows these principles:
 
-- **Reproducibility:** procedures should be documented and repeatable.
-- **Traceability:** artifacts and derived data should remain linked to their source and collection context.
-- **Transparency:** assumptions, transformations, and limitations should be explicit.
-- **Source fidelity:** original evidence must remain distinguishable from derived representations.
-- **Minimalism:** complexity should be justified by a concrete need.
-- **Resilience:** external dependencies and changing source behavior must be considered.
-- **Interoperability:** independent projects should be capable of integration through explicit interfaces.
-- **Maintainability:** software should remain understandable and reviewable over time.
-- **Progressive learning:** engineering practices should develop through incremental, verifiable steps.
-- **Responsible governance:** changes, dependencies, licenses, and security must be managed explicitly.
+- **Reproducibility:** Collection procedures should be documented and repeatable.
+- **Traceability:** Processed indicators should remain traceable to their original source snapshots.
+- **Transparency:** Data transformations and assumptions should be explicit.
+- **Minimalism:** Architectural complexity should be introduced only when justified.
+- **Resilience:** Collection systems should account for external API changes and availability issues as the project matures.
+- **Interoperability:** Standardized indicators should be consumable by independent research and software projects.
 
-## 14. Expected outcome
+## 12. Expected Outcome
 
-The expected outcome is an ecosystem of independent, understandable, and maintainable acquisition projects that preserve evidence from external data sources and can evolve toward broader forms of integration and observation.
+The initial expected outcome is a small, functional, and reproducible data collector.
 
-The research result is not limited to functioning software. It also includes documented methods, reproducible procedures, traceable changes, explicit limitations, and the progressive development of engineering knowledge.
+Beyond the software itself, the project establishes the foundations for studying automated economic observation pipelines and the relationship between raw source evidence, standardized indicators, and analytical outputs.
 
 ---
 
 **EconObs — Financial Intelligence & Economic Observation**
 
-Independent research in automated data acquisition, financial intelligence, and reproducible economic observation.
+Independent research in automated data collection, financial indicators, and reproducible economic observation.
